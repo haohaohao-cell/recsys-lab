@@ -276,19 +276,20 @@ def page_overview(b) -> None:
     tuned = bias.get("rate_algo", 0.0)
 
     bt = bucket_table(b)
-    tail_nonzero = int((bt.loc["长尾"] > 0).sum()) if "长尾" in bt.index else 0
-    n_models = int(bt.shape[1])
+    ranker = load_json("ranker.json")
+    rk_hr = ranker.get("test", {}).get("D 精排·完整特征", {}).get("HR@10", float("nan"))
+    rk_lift = ranker.get("lift_vs_sasrec", {}).get("hr@10", float("nan"))
 
     st.markdown(
         f'<div class="kpi-row">'
         f'<div class="kpi"><div class="v">{n:,}</div><div class="l">有效观看</div>'
         f'<div class="s">{b.split.n_users:,} 用户 · {b.split.n_items:,} 视频</div></div>'
-        f'<div class="kpi"><div class="v">{sasrec_hr:.4f}</div><div class="l">SASRec HR@10</div>'
-        f'<div class="s">严格时序 · 全量排序</div></div>'
+        f'<div class="kpi"><div class="v">{rk_hr:.4f}</div><div class="l">两阶段精排 HR@10</div>'
+        f'<div class="s">vs SASRec {sasrec_hr:.4f}（{rk_lift:+.0%}，p&lt;1e-300）</div></div>'
         f'<div class="kpi"><div class="v">{lift:.2f}×</div><div class="l">算法 vs 随机投放</div>'
         f'<div class="s">{naive:.2%} → {tuned:.2%} 有效率</div></div>'
-        f'<div class="kpi"><div class="v">{tail_nonzero} / {n_models}</div><div class="l">长尾非零模型</div>'
-        f'<div class="s">两条都来自语义召回</div></div>'
+        f'<div class="kpi"><div class="v">p = 0.74</div><div class="l">ItemCF vs Popular</div>'
+        f'<div class="s">配对检验不显著：协同过滤≈热门</div></div>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -300,17 +301,18 @@ def page_overview(b) -> None:
     st.markdown('<div class="section">模型排行榜 · next-item 严格时序</div>', unsafe_allow_html=True)
     st.altair_chart(_bars(tbl, list(tbl.index), height=250, color="#6366f1"), width="stretch")
 
+    tail_sem = bt.loc["长尾", "semantic_category"] if "semantic_category" in bt.columns else float("nan")
     cols = st.columns(3)
     cards = [
-        ("发现一 · 协议反转", "随机切分：ItemCF 0.0635 &gt; Popular 0.0478<br>"
-                            "严格时序：ItemCF 0.0127 &lt; Popular 0.0141<br><br>"
-                            "不只是数字高低变了，<b>冠军换人了</b>。"),
+        ("发现一 · 协议放大", "随机切分：ItemCF 领先 Popular <b>32%</b><br>"
+                            "严格时序：领先缩到 5%，且<b>不显著</b>（p=0.74）<br><br>"
+                            "宽松协议会系统性夸大「个性化」的价值。"),
         ("发现二 · 任务反转", "next-item：SASRec 0.1416（第 1）<br>"
-                            "稠密召回：ItemCF 0.1704（第 1）<br><br>"
+                            "稠密召回：ItemCF 0.1710（第 1）<br><br>"
                             "一个要精度，一个要覆盖，方向相反。"),
-        ("发现三 · 长尾死区", "长尾桶 HR@10：协同过滤、BPR、SASRec <b>全是 0</b><br>"
-                            f"只有语义召回 {bt.loc['长尾'].max():.4f}<br><br>"
-                            "内容信号是长尾唯一的入口。"),
+        ("发现三 · 时效为王", "实时热度单路 0.2350 &gt; SASRec 0.1416<br>"
+                            f"精排里「物品距上次被看」一项占 41% 增益<br><br>"
+                            f"长尾桶：单路召回里只有语义召回非零（{tail_sem:.4f}）。"),
     ]
     for col, (title, body) in zip(cols, cards):
         with col:
@@ -326,6 +328,7 @@ def model_table() -> pd.DataFrame:
             "Popular": "Popular", "ItemCF_k200": "ItemCF", "ItemCF_k500": "ItemCF (k=500)",
             "BPR": "BPR-MF", "SASRec": "SASRec",
             "semantic_category": "语义召回(类目)", "semantic_both": "语义召回(文案)",
+            "RecentPop": "实时热度(24h)", "Ranker": "★ 两阶段精排",
         }.get(key)
         if name is None:
             continue
@@ -612,7 +615,7 @@ def page_diag(b) -> None:
     st.markdown('<div class="hero">实验诊断</div>', unsafe_allow_html=True)
     st.markdown("# 三张图说清结论")
 
-    t1, t2, t3, t4 = st.tabs(["① 协议", "② 任务", "③ 长尾", "④ 融合"])
+    t1, t2, t3, t4, t5 = st.tabs(["① 协议", "② 任务", "③ 长尾", "④ 融合", "⑤ 精排"])
 
     with t1:
         p = RESULTS / "protocol_compare.csv"
@@ -625,9 +628,9 @@ def page_diag(b) -> None:
             )
         st.markdown(
             '<div class="note">深色柱是严格时序，浅色柱是随机切分。<br>'
-            "随机切分下 ItemCF（0.0635）明显高于 Popular（0.0478）；"
-            "换成严格时序，ItemCF（0.0127）反而低于 Popular（0.0141）——<b>冠军反转</b>。<br><br>"
-            "个性化模型虚高得更厉害（5.0× vs 3.4×），所以宽松协议会系统性夸大"
+            "随机切分下 ItemCF（0.0632）比 Popular（0.0478）高 32%；"
+            "换成严格时序，领先缩到 5%（0.0148 vs 0.0141），配对检验 p=0.74，<b>差异消失</b>。<br><br>"
+            "个性化模型虚高得更厉害（4.3× vs 3.4×），所以宽松协议会系统性夸大"
             "「个性化」的价值。</div>",
             unsafe_allow_html=True,
         )
@@ -671,11 +674,53 @@ def page_diag(b) -> None:
             st.dataframe(df, width="stretch")
         st.markdown(
             '<div class="note">候选预算固定 130：全给序列模型最强（0.4747）。<br>'
-            "分 30 个名额给语义召回，长尾命中率 +21.6%，但整体掉 4.08 个百分点——"
+            "分 30 个名额给语义召回（只补长尾），长尾命中率 +25.6%，但整体掉 4.05 个百分点——"
             "<b>预算守恒</b>，分给长尾的名额本来能捞到头部。<br><br>"
             "结论：只考核整体命中率时不该加；长尾有独立考核目标时才值得。</div>",
             unsafe_allow_html=True,
         )
+
+    with t5:
+        _tab_ranker()
+
+
+def _tab_ranker() -> None:
+    p = RESULTS / "metrics_ranker.csv"
+    if not p.exists():
+        st.info("还没有精排结果：python -m scripts.train_ranker")
+        return
+    df = pd.read_csv(p, index_col=0)
+    order = list(df.sort_values("HR@10", ascending=False).index)
+    st.altair_chart(_bars(df[["HR@10", "NDCG@10"]], order, height=320), width="stretch")
+
+    info = load_json("ranker.json")
+    lag = RESULTS / "ranker_lag.csv"
+    imp = RESULTS / "ranker_importance.csv"
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown('<div class="section">稳健性 · 物品侧特征延迟</div>', unsafe_allow_html=True)
+        if lag.exists():
+            ld = pd.read_csv(lag, index_col=0)
+            ld.index = [f"{h:g} 小时" for h in ld.index]
+            st.dataframe(ld.style.format("{:.4f}"), width="stretch")
+    with c2:
+        st.markdown('<div class="section">特征重要性 · gain 占比 Top 8</div>', unsafe_allow_html=True)
+        if imp.exists():
+            idf = pd.read_csv(imp, index_col=0).head(8)
+            st.altair_chart(_bars(idf, list(idf.index), height=240, color="#10b981"), width="stretch")
+
+    cov = info.get("candidate_recall", {}).get("test", float("nan"))
+    st.markdown(
+        '<div class="note">五路召回（SASRec 100 / BPR 50 / ItemCF 50 / 语义 30 / 实时热度 30）合并去重，'
+        f"人均约 {info.get('avg_candidates', 0):.0f} 个候选，覆盖 {cov:.1%} 的真值；"
+        f"再用 {info.get('n_features', 0)} 维特征训练 LightGBM LambdaRank（只用 val，测试集从不参与训练）。<br><br>"
+        "消融说明了提升从哪来：只用 SASRec 自己的特征重排<b>没有提升</b>；五路召回分数融合 +89%；"
+        "加入时间 / 热度 / 类目上下文后 +158%。<br>"
+        "诚实的一点：「仅上下文特征」已经能拿到几乎全部增益——在短视频场景里，"
+        "<b>物品的时效性比用户的长期兴趣更能预测下一条</b>。物品侧特征延迟 24 小时后仍有 0.29，"
+        "证明这不是「实时特征偷看答案」。</div>",
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------- 数据体检
@@ -735,9 +780,9 @@ def page_data(b) -> None:
         (f"{bias.get('mean_n_big', 0) / b.split.n_items:.1%}", "常规曝光覆盖率",
          f"人均 {bias.get('mean_n_big', 0):.0f} 条 / {b.split.n_items:,} 视频"),
     ]
-    for col, (v, l, s2) in zip(cols, items):
+    for col, (v, lbl, s2) in zip(cols, items):
         col.markdown(
-            f'<div class="kpi"><div class="v">{v}</div><div class="l">{l}</div>'
+            f'<div class="kpi"><div class="v">{v}</div><div class="l">{lbl}</div>'
             f'<div class="s">{s2}</div></div>',
             unsafe_allow_html=True,
         )
