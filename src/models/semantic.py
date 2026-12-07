@@ -64,29 +64,33 @@ class Semantic(Recommender):
         )
 
     # ---------------------------------------------------------------- 训练
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "Semantic":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> Semantic:
         self.n_users, self.n_items = n_users, n_items
-        u = train["u"].to_numpy()
-        i = train["i"].to_numpy()
+        self.set_history(train)
+        if self.mode != "mean":
+            self.S = self._build_sim()
+        return self
+
+    def set_history(self, df: pd.DataFrame, n_users: int | None = None, n_items: int | None = None) -> None:
+        """切换打分所用的用户历史（内容相似度不变）；测试时传 train + val。"""
+        u = df["u"].to_numpy()
+        i = df["i"].to_numpy()
 
         if self.decay > 0:
-            df = pd.DataFrame({"u": u, "i": i}).sort_values(["u"])
-            pos = df.groupby("u").cumcount()
-            length = df.groupby("u")["u"].transform("size")
+            d = pd.DataFrame({"u": u, "i": i}).sort_values(["u"])
+            pos = d.groupby("u").cumcount()
+            length = d.groupby("u")["u"].transform("size")
             w = np.exp(-self.decay * (length - 1 - pos).to_numpy()).astype(np.float32)
         else:
             w = np.ones(len(u), dtype=np.float32)
 
-        self.R = sparse.csr_matrix((w, (u, i)), shape=(n_users, n_items), dtype=np.float32)
+        self.R = sparse.csr_matrix((w, (u, i)), shape=(self.n_users, self.n_items), dtype=np.float32)
 
         if self.mode == "mean":
             U = np.asarray(self.R @ self.V, dtype=np.float32)
             norm = np.linalg.norm(U, axis=1, keepdims=True)
             norm[norm == 0] = 1.0
             self.U = U / norm
-        else:
-            self.S = self._build_sim()
-        return self
 
     # ---------------------------------------------------------------- 打分
     def score(self, users: np.ndarray) -> np.ndarray:

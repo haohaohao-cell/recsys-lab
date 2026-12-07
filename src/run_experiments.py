@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import time
 
-import numpy as np
 import pandas as pd
 
 from .config import EVAL_BATCH, KS, RESULTS
@@ -45,6 +44,7 @@ def run() -> pd.DataFrame:
     )
 
     gt, seen = build_gt(split)
+    hist_all = pd.concat([split.train, split.val], ignore_index=True)
 
     models = [
         Popular(),
@@ -57,6 +57,8 @@ def run() -> pd.DataFrame:
         t0 = time.time()
         m.fit(split.train, split.n_users, split.n_items)
         fit_s = time.time() - t0
+        if hasattr(m, "set_history"):
+            m.set_history(hist_all)  # 相似度只用 train；打分时历史 = train + val（与 SASRec 同一协议）
 
         t0 = time.time()
         df = evaluate(m.score, split.n_users, gt, seen, split.n_items, KS, EVAL_BATCH)

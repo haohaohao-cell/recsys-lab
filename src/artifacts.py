@@ -60,6 +60,7 @@ def _genre_display(g: str) -> str:
 
 def _load_sasrec(n_items: int):
     import torch
+
     from .models.sasrec import SASRec, _Net
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -93,8 +94,9 @@ def build_bundle() -> Bundle:
     title = {i: clean_text(raw_title.get(idx2item[i], "")) or "（无文案）" for i in range(split.n_items)}
     genres = {i: _genre_display(raw_genre.get(idx2item[i], "")) for i in range(split.n_items)}
 
+    hist_all = pd.concat([split.train[["u", "i", "timestamp"]], split.val[["u", "i", "timestamp"]]])
     hist: dict[int, list[int]] = {}
-    for u, g in split.train.sort_values(["u", "timestamp"], kind="mergesort").groupby("u", sort=False):
+    for u, g in hist_all.sort_values(["u", "timestamp"], kind="mergesort").groupby("u", sort=False):
         hist[int(u)] = g["i"].to_numpy().tolist()
 
     seen: dict[int, set[int]] = {}
@@ -109,6 +111,7 @@ def build_bundle() -> Bundle:
     models["Popular"] = Popular().fit(split.train, split.n_users, split.n_items)
 
     itemcf = _cached("itemcf_k200", lambda: ItemCF(k_neighbors=200).fit(split.train, split.n_users, split.n_items))
+    itemcf.set_history(hist_all)  # 相似度只用 train；打分历史 = train + val（与 SASRec 一致）
     models["ItemCF"] = itemcf
     # 只看 top-k 邻居的稀疏副本，用于「因为你看过 X」的解释
     sim_csc: dict[str, sparse.csc_matrix] = {"ItemCF": sparse.csc_matrix(itemcf.S).tocsc()}
@@ -120,12 +123,12 @@ def build_bundle() -> Bundle:
         lambda: Semantic(_encode_semantic(items, split), mode="knn", k=100, name="语义召回")
         .fit(split.train, split.n_users, split.n_items),
     )
+    sem.set_history(hist_all)
     models["语义召回"] = sem
     sim_csc["语义召回"] = sem.S.tocsc()
 
     try:
         seq = _load_sasrec(split.n_items)
-        hist_all = pd.concat([split.train[["u", "i", "timestamp"]], split.val[["u", "i", "timestamp"]]])
         seq.set_history(hist_all, split.n_users, split.n_items)
         models["SASRec"] = seq
     except ImportError:
@@ -199,7 +202,6 @@ def explain(b: Bundle, strategy: str, u: int, item: int) -> str:
 # ---------------------------------------------------------------- 诊断数据
 def bucket_table(b: Bundle) -> pd.DataFrame:
     """读取各模型的逐用户结果，按物品流行度分桶。"""
-    from .metrics import group_by_item_popularity
 
     pop_s = b.pop
     gt_item = pd.Series(b.gt)

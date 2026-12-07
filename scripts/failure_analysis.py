@@ -44,10 +44,13 @@ def main() -> None:
     models["Popular"] = Popular().fit(split.train, split.n_users, n_items)
     models["ItemCF"] = ItemCF(k_neighbors=200).fit(split.train, split.n_users, n_items)
 
-    from src.models.semantic import Semantic
+    from src.models.semantic import Semantic  # noqa: F401
 
     texts = build_texts(items, split, "category")
     models["Semantic"] = _semantic(texts, split)
+    hist_all = pd.concat([split.train[["u", "i", "timestamp"]], split.val[["u", "i", "timestamp"]]])
+    models["ItemCF"].set_history(hist_all)
+    models["Semantic"].set_history(hist_all)
 
     import torch
 
@@ -109,7 +112,7 @@ def main() -> None:
     print(f"  其中「差一点」（最佳排名 11-50）：{((fail['best_rank'] > 10) & (fail['best_rank'] <= 50)).mean():.1%}")
     print(f"  其中「完全够不到」（最佳排名 > 1000）：{(fail['best_rank'] > 1000).mean():.1%}")
     print()
-    print(f"  真实下一条的流行度（训练集中出现次数）")
+    print("  真实下一条的流行度（训练集中出现次数）")
     print(f"    失败组 中位数 {fail['gt_pop'].median():6.0f}  均值 {fail['gt_pop'].mean():7.1f}")
     print(f"    命中组 中位数 {ok['gt_pop'].median():6.0f}  均值 {ok['gt_pop'].mean():7.1f}")
     print(f"  失败组里 GT 流行度 <= 5 的占比：{(fail['gt_pop'] <= 5).mean():.1%}")

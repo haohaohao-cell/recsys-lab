@@ -21,7 +21,7 @@ class ItemCF(Recommender):
         self.alpha = alpha
         self.name = f"ItemCF(k={k_neighbors})"
 
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "ItemCF":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> ItemCF:
         self.n_users, self.n_items = n_users, n_items
 
         u = train["u"].to_numpy()
@@ -56,6 +56,18 @@ class ItemCF(Recommender):
         self.R = R
         self.item_deg = counts
         return self
+
+    def set_history(self, df: pd.DataFrame, n_users: int | None = None, n_items: int | None = None) -> None:
+        """切换打分所用的用户历史（相似度矩阵不变）。
+
+        与 SASRec.set_history 同一约定：相似度只在 train 上拟合；验证时历史 = train，
+        测试时历史 = train + val。否则测试时会丢掉用户**最近的一条**交互，
+        对 ItemCF 不公平（在旧版本里正是这样，HR@10 因此被低估约 15%）。
+        """
+        u, i = df["u"].to_numpy(), df["i"].to_numpy()
+        R = sparse.csr_matrix((np.ones(len(u), dtype=np.float32), (u, i)), shape=(self.n_users, self.n_items))
+        R.data[:] = 1.0
+        self.R = R
 
     def score(self, users: np.ndarray) -> np.ndarray:
         # 用户历史物品的相似度向量求和：score_u = sum_{i in history(u)} S[i]

@@ -94,6 +94,7 @@ def main() -> None:
     top_pop = topk_indices(sp[None, :], 5)[0]
 
     itemcf = ItemCF(k_neighbors=200).fit(split.train, split.n_users, split.n_items)
+    itemcf.set_history(hist_all)
     sc_cf = itemcf.score(np.array([u]))[0].copy()
     sc_cf[list(seen)] = -np.inf
     top_cf = topk_indices(sc_cf[None, :], 5)[0]
@@ -106,7 +107,7 @@ def main() -> None:
     print()
     for rank in range(5):
         line = f"#{rank + 1}  "
-        for label, arr in rows:
+        for _label, arr in rows:
             mark = " ★" if arr[rank] == gt[u] else "  "
             line += f"{name(arr[rank]):<46s}{mark} "
         print(line)

@@ -58,10 +58,10 @@ def main() -> None:
             gt.setdefault(int(u), set()).add(int(v))
 
     # ---------------- 模型 ----------------
-    models = [
-        Popular().fit(split.train, split.n_users, split.n_items),
-        ItemCF(k_neighbors=200).fit(split.train, split.n_users, split.n_items),
-    ]
+    hist_all = pd.concat([split.train[["u", "i", "timestamp"]], split.val[["u", "i", "timestamp"]]])
+    icf = ItemCF(k_neighbors=200).fit(split.train, split.n_users, split.n_items)
+    icf.set_history(hist_all)  # 与 SASRec 同一协议：历史 = train + val
+    models = [Popular().fit(split.train, split.n_users, split.n_items), icf]
 
     try:
         import torch

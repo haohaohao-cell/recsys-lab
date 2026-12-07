@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 
 import numpy as np
 import pandas as pd
@@ -78,6 +77,7 @@ def main() -> None:
     test_gt = split.user_gt()
     test_seen: dict[int, set[int]] = {}
     both = pd.concat([split.train[["u", "i"]], split.val[["u", "i"]]])
+    model.set_history(both)  # 测试时历史 = train + val
     for u, i in zip(both["u"].to_numpy(), both["i"].to_numpy()):
         test_seen.setdefault(int(u), set()).add(int(i))
 

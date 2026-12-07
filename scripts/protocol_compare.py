@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from src.config import RESULTS
@@ -34,9 +33,12 @@ for name, split in [
     ("时序留最后（严格）", leave_last_out(inter)),
 ]:
     gt = split.user_gt()
-    seen = seen_from(pd.concat([split.train[["u", "i"]], split.val[["u", "i"]]]))
+    both = pd.concat([split.train[["u", "i"]], split.val[["u", "i"]]])
+    seen = seen_from(both)
     for m in (Popular(), ItemCF(k_neighbors=200, alpha=0.5)):
         m.fit(split.train, split.n_users, split.n_items)
+        if hasattr(m, "set_history"):
+            m.set_history(both)  # 测试时历史 = train + val，与 SASRec 一致
         s = summarize(evaluate(m.score, split.n_users, gt, seen, split.n_items, (10, 20), 256), (10, 20))
         rows.append({"协议": name, "模型": m.name, **s})
 
@@ -48,7 +50,6 @@ piv["倍差"] = piv["随机留一（泄漏未来）"] / piv["时序留最后（�
 print("\nHR@10 协议差异倍数：")
 print(piv.to_string(float_format=lambda x: f"{x:.2f}"))
 
-from src.config import RESULTS
 
 RESULTS.mkdir(parents=True, exist_ok=True)
 df.to_csv(RESULTS / "protocol_compare.csv", index=False)

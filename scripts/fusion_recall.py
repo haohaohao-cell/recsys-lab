@@ -19,12 +19,12 @@ import json
 import numpy as np
 import pandas as pd
 
+from scripts.semantic_recall import build_texts, encode_tfidf
 from src.config import RESULTS
 from src.data_utils import load_dataset
 from src.metrics import topk_indices
 from src.models.semantic import Semantic
 from src.split import leave_last_out
-from scripts.semantic_recall import build_texts, encode_tfidf
 
 
 def main() -> None:
@@ -57,6 +57,7 @@ def main() -> None:
     texts = build_texts(items, split, "category")
     V = encode_tfidf(texts, 256)
     sem = Semantic(V, mode="knn", k=100, name="Semantic").fit(split.train, split.n_users, n_items)
+    sem.set_history(hist)
 
     users = np.array(sorted(test_gt.keys()))
     B = 130
