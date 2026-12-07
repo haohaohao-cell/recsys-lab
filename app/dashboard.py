@@ -378,8 +378,10 @@ def page_user(b) -> None:
         st.markdown(gt_panel(b, u, scores), unsafe_allow_html=True)
 
     with right:
-        pair = [s for s in ("SASRec", "ItemCF") if s in strats] or strats[:2]
-        compare = st.toggle(f"并排对比 · {pair[0]} vs {pair[1]}", value=False)
+        # 优先 SASRec vs ItemCF；缺哪个（例如云端没有 torch）就按顺序用其他可用策略补齐到 2 个
+        preferred = [s for s in ("SASRec", "ItemCF") if s in strats]
+        pair = (preferred + [s for s in strats if s not in preferred])[:2]
+        compare = len(pair) == 2 and st.toggle(f"并排对比 · {pair[0]} vs {pair[1]}", value=False)
 
         if not compare:
             strat = st.segmented_control(

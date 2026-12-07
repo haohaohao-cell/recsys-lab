@@ -54,6 +54,14 @@ def main() -> None:
             _fail(f"换用户异常：{at.exception[0].value}")
         print("✅ 换用户正常")
 
+    # 并排对比（云端没有 torch 时只剩 3 个策略，曾在这里越界崩溃）
+    tg = [t for t in at.toggle if "并排对比" in str(t.label)]
+    if tg:
+        tg[0].set_value(True).run()
+        if at.exception:
+            _fail(f"并排对比异常：{at.exception[0].value}")
+        print(f"✅ 并排对比正常（{tg[0].label}）")
+
     print("\n全部通过")
 
 
