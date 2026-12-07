@@ -11,7 +11,7 @@ class Recommender(ABC):
     name: str = "base"
 
     @abstractmethod
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "Recommender":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> Recommender:
         ...
 
     @abstractmethod

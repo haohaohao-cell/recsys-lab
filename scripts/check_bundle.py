@@ -6,7 +6,7 @@ import time
 
 def main() -> None:
     t0 = time.time()
-    from src.artifacts import build_bundle, bucket_table, recommend
+    from src.artifacts import bucket_table, build_bundle, recommend
 
     b = build_bundle()
     print(f"加载耗时 {time.time() - t0:.1f}s")

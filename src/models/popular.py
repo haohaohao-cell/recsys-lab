@@ -14,7 +14,7 @@ from .base import Recommender
 class Popular(Recommender):
     name = "Popular"
 
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "Popular":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> Popular:
         self.n_users = n_users
         self.n_items = n_items
         counts = np.zeros(n_items, dtype=np.float32)

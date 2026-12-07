@@ -19,7 +19,7 @@ def report(df: pd.DataFrame, name: str) -> None:
     nu, ni = df["user_id"].nunique(), df["video_id"].nunique()
     print(f"\n=== {name}")
     print(f"  交互 {len(df):,} | 用户 {nu:,} | 视频 {ni:,} | 覆盖率 {len(df) / (nu * ni):.2%}")
-    print(f"  watch_ratio 分位: " + " ".join(
+    print("  watch_ratio 分位: " + " ".join(
         f"p{q}={df['watch_ratio'].quantile(q / 100):.2f}" for q in (10, 50, 75, 90, 99)
     ))
     pos = (df["watch_ratio"] > WATCH_RATIO_THRESHOLD).sum()

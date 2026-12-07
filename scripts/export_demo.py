@@ -9,11 +9,8 @@
 """
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
-
 from src.config import DEMO_DIR, WATCH_RATIO_THRESHOLD
-from src.data_utils import _kuairec_dir, load_kuairec, load_kuairec_dense, load_kuairec_items
+from src.data_utils import load_kuairec, load_kuairec_dense
 
 
 def main() -> None:

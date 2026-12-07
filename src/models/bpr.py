@@ -35,7 +35,7 @@ class BPR(Recommender):
         self.name = f"BPR-MF(d{dim})"
         self.val_fn = None
 
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "BPR":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> BPR:
         self.n_users, self.n_items = n_users, n_items
         torch.manual_seed(self.seed)
         rng = np.random.default_rng(self.seed)

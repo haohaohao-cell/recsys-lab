@@ -122,7 +122,7 @@ class SASRec(Recommender):
         return torch.from_numpy(ids).to(self.device)
 
     # ---------------- 训练 ----------------
-    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> "SASRec":
+    def fit(self, train: pd.DataFrame, n_users: int, n_items: int) -> SASRec:
         self.hist = self._history_from(train, n_users, n_items)
         self.n_items = n_items
 

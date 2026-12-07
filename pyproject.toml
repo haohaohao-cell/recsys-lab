@@ -1,0 +1,42 @@
+[project]
+name = "reclab"
+version = "1.1.0"
+description = "RecLab：短视频推荐策略实验台——严格时序评估、多路召回、LambdaRank 精排与统计显著性"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "scikit-learn>=1.3",
+    "streamlit>=1.40",
+    "altair>=5.0",
+    "pyarrow>=14.0",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.1", "lightgbm>=4.0"]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: 需要拟合模型的较慢测试（CI 默认也会跑）"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["data", "assets", "results"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",   # 长行：中文注释与表格打印较多
+    "B023",   # 闭包里引用循环变量：评估回调中是有意为之
+    "B905",   # zip(strict=)：并行数组长度由上游保证
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]
+"app/*.py" = ["E402"]
