@@ -20,6 +20,8 @@ DISPLAY = {
     "SASRec": "SASRec",
     "semantic_category": "Semantic (类目)",
     "semantic_both": "Semantic (文案+类目)",
+    "RecentPop": "实时热度 (24h)",
+    "Ranker": "两阶段精排 (LambdaRank)",
 }
 
 
